@@ -39,12 +39,13 @@ export function studio(){
   return env;
 }
 
-export function brilliant(geometry,env){
+export function brilliant(geometry,env,phone){
   const copy=geometry.clone();copy.clearGroups();
   copy.computeBoundingSphere();
   const bvh=new MeshBVHUniformStruct();
   bvh.updateFrom(new MeshBVH(copy));
   const mat=new T.ShaderMaterial({
+    defines: phone ? { SHARED_PATH: 1 } : {},
     uniforms:{tree:{value:bvh},studioMap:{value:env},eps:{value:copy.boundingSphere.radius*.000025}},
     vertexShader:`
       varying vec3 localPos, worldPos;
@@ -79,10 +80,17 @@ export function brilliant(geometry,env){
         float lens=smoothstep(.958,.998,abs(d.y));
         return .008+(1.-.77*lens)*field+flash*6.4;
       }
-      float traceRay(vec3 incident, vec3 norm, float ior,mat3 inv){
+      #ifdef SHARED_PATH
+      // Trace a single path and split the wavelengths at the exit facet.
+      vec3 traceRay(vec3 incident, vec3 norm, float ior, mat3 inv){
+        vec3 sum = vec3(0.);
+      #else
+      float traceRay(vec3 incident, vec3 norm, float ior, mat3 inv){
+        float sum = 0.;
+      #endif
         vec3 dir=refract(incident,norm,1./ior);
         vec3 p=localPos;
-        float sum=0.,weight=1.;
+        float weight=1.;
         for(int i=0;i<10;i++){
           vec3 ray=normalize(inv*dir);
           vec3 orig=p+ray*eps;
@@ -95,7 +103,15 @@ export function brilliant(geometry,env){
           if(dot(exitDir,exitDir)>.1){
             float cosT=max(dot(exitDir,-n),0.);
             float fresnel=.172+.828*pow(1.-cosT,5.);
+            #ifdef SHARED_PATH
+            float green = lookup(exitDir);
+            vec3 blueDir = refract(dir,n,2.437);
+            float blue = dot(blueDir,blueDir) > .1 ? lookup(blueDir) : green;
+            vec3 spectrum = vec3(lookup(refract(dir,n,2.403)), green, blue);
+            sum += weight * (1.-fresnel) * mix(vec3(green), spectrum, .41);
+            #else
             sum+=weight*(1.-fresnel)*lookup(exitDir);
+            #endif
             weight*=fresnel;
             if(weight<.04)return sum;
           }
@@ -107,8 +123,12 @@ export function brilliant(geometry,env){
         vec3 I=normalize(worldPos-cameraPosition);
         vec3 N=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
         mat3 inv=inverse(localToWorld);
+        #ifdef SHARED_PATH
+        vec3 body = traceRay(I,N,2.417,inv);
+        #else
         float g=traceRay(I,N,2.417,inv);
         vec3 body=mix(vec3(g),vec3(traceRay(I,N,2.403,inv),g,traceRay(I,N,2.437,inv)),.41);
+        #endif
         float f=.115+.885*pow(1.-clamp(dot(-I,N),0.,1.),5.);
         gl_FragColor=vec4(mix(pow(body,vec3(1.13))*vec3(.96,.99,1.06),vec3(lookup(reflect(I,N))),f),1.);
         #include <tonemapping_fragment>
@@ -118,3 +138,4 @@ export function brilliant(geometry,env){
   mat.addEventListener('dispose',()=>{bvh.dispose();copy.dispose()});
   return mat;
 }
+

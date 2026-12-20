@@ -22,13 +22,14 @@ function start(){
   const controls=new OrbitControls(camera,canvas);
   controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.12;
   controls.autoRotateSpeed=1.2;controls.minDistance=1.35;controls.maxDistance=30;
+  const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height, innerWidth, innerHeight) <= 600;
   const env=studio();
   const pmrem=new T.PMREMGenerator(renderer);
   scene.environment=pmrem.fromEquirectangular(env).texture;
   pmrem.dispose();
   const metal=new T.MeshStandardMaterial({metalness:1,roughness:.145,envMapIntensity:.91,vertexColors:true});
   const sweep=new T.Vector4(0,0,0,1);
-  const reflectScene=reflections(metal,sweep);
+  const reflectScene=reflections(metal,sweep,phone);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const vp=new T.Matrix4();
   let wipe=null,flight=null;
@@ -96,7 +97,7 @@ function start(){
         old.add(m);
         const names=m.name+' '+o.name;
         if(!/diamond|diament|colorless|brilliant|brylant|gem|kamie[nń]|crystal|round|oval|marquise|pear|princess/i.test(names)||/gold|metal|złot|silver/i.test(m.name))return metal;
-        if(!diamonds.has(o.geometry))diamonds.set(o.geometry,brilliant(o.geometry,env));
+        if(!diamonds.has(o.geometry))diamonds.set(o.geometry,brilliant(o.geometry,env,phone));
         return diamonds.get(o.geometry);
       };
       o.material=Array.isArray(o.material)?o.material.map(map):map(o.material);
@@ -147,7 +148,7 @@ function start(){
     if(shot||flight)move(shot,!!flight);
     else camera.position.sub(controls.target).multiplyScalar(distance/prev).add(controls.target);
     // Keep a single render scale throughout orbit, zoom and idle.
-    const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 600;
+
     const scale = phone ? 1.4 : 1.8;
     renderer.setPixelRatio(Math.min(scale, Math.sqrt(2600000 / (innerWidth * innerHeight))));
     renderer.setSize(innerWidth,innerHeight,false);
@@ -207,4 +208,5 @@ function start(){
   tick(0);
 }
 try{start()}catch(e){console.error(e);message('Uruchom podgląd w przeglądarce z obsługą WebGL 2 i akceleracją sprzętową.',true)}
+
 

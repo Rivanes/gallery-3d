@@ -2,9 +2,10 @@ import * as T from 'three';
 import {MeshBVH,MeshBVHUniformStruct,FloatVertexAttributeTexture,shaderStructs,shaderIntersectFunction} from 'three-mesh-bvh';
 
 // One spatial index in world coordinates shared by the polished surfaces.
-export function reflections(metal,sweep){
+export function reflections(metal,sweep,phone){
   const tree=new MeshBVHUniformStruct(),normals=new FloatVertexAttributeTexture();
   const uniforms={sweep:{value:sweep},gold:{value:new T.Color(0xffd470)},whiteGold:{value:new T.Color(0xf2eee6)},product:{value:tree},surfaceData:{value:normals},traceMetal:{value:false}};
+  if (phone) metal.defines.STUDIO_ONLY = 1;
   metal.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.fragmentShader=`
@@ -24,6 +25,7 @@ export function reflections(metal,sweep){
       diffuseColor.rgb=mix(gold,whiteGold,abs(sweep.y-amount));
       #include <color_fragment>
     `).replace('#include <opaque_fragment>',`
+      #ifndef STUDIO_ONLY
       if(traceMetal){
         vec3 wn=inverseTransformDirection(normal,viewMatrix);
         vec3 wo=cameraPosition-inverseTransformDirection(vViewPosition,viewMatrix)*length(vViewPosition);
@@ -43,6 +45,7 @@ export function reflections(metal,sweep){
           outgoingLight=mix(outgoingLight,indirect,.72);
         }
       }
+      #endif
       outgoingLight+=vec3(1.,.945,.84)*(.92*exp(-1900.*edge*edge)+.24*exp(-230.*edge*edge));
       #include <opaque_fragment>
     `);
@@ -56,7 +59,7 @@ export function reflections(metal,sweep){
       total+=o.geometry.index?.count??o.geometry.attributes.position.count;
     });
     uniforms.traceMetal.value=false;
-    if(!total||total>1800000)return;
+    if(!total||total>1800000||(phone && count>=105000))return;
     const pos=new Float32Array(count*3),data=new Float32Array(count*4),idx=new Uint32Array(total);
     const v=new T.Vector3(),nm=new T.Matrix3();
     let base=0,offset=0;
@@ -77,10 +80,10 @@ export function reflections(metal,sweep){
     const geo=new T.BufferGeometry();
     geo.setIndex(new T.BufferAttribute(idx,1));geo.setAttribute('position',new T.BufferAttribute(pos,3));
     const index=new MeshBVH(geo,{maxLeafTris:6});
-    tree.updateFrom(index);
+    if (!phone) tree.updateFrom(index);
     if(count<105000)bakeVisibility(meshes,metal,index,pos,data);
-    normals.updateFrom(new T.BufferAttribute(data,4));
-    geo.dispose();uniforms.traceMetal.value=true;
+    if (!phone) normals.updateFrom(new T.BufferAttribute(data,4));
+    geo.dispose();uniforms.traceMetal.value=!phone;
   };
   return setup;
 }
@@ -121,3 +124,4 @@ function bakeVisibility(meshes,metal,index,pos,data){
     start+=len;
   }
 }
+
