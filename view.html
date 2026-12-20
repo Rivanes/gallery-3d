@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aurum — podgląd biżuterii 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#292724;background:#e4e3e1;font:14px Arial,sans-serif}
+canvas,main{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas{cursor:grab}canvas:active{cursor:grabbing}
+header,footer,.bar,button,.brand{display:flex;align-items:center}
+header,footer{position:fixed;left:0;right:0;padding:0 clamp(16px,4vw,48px);pointer-events:none}
+header{top:max(22px,env(safe-area-inset-top));justify-content:space-between}
+footer{bottom:max(22px,env(safe-area-inset-bottom));justify-content:center}
+.brand{font:23px Georgia,serif;letter-spacing:.21em;gap:12px}
+.brand svg{width:34px;height:34px;stroke-width:1}
+svg{fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px}
+button{color:inherit;background:transparent;border:0;justify-content:center;cursor:pointer;min-width:40px;height:40px;border-radius:30px;font:inherit;pointer-events:auto}
+button:hover,button[aria-pressed=true]:not(.metal){background:#29272412}
+button:focus-visible{outline:2px solid #825f25}
+#load{padding:0 18px;gap:10px;font-size:13px;font-weight:500;border:1px solid #30291f42;background:#ffffff45}
+#load:hover{background:#ffffffad}
+.bar{background:#fffefece;border:1px solid #ffffffae;border-radius:40px;padding:7px 10px;box-shadow:0 5px 22px #33251112;backdrop-filter:blur(15px);pointer-events:auto}
+i{border-left:1px solid #d5d3cf;height:22px;margin:0 8px}
+.metal:before{content:'';width:25px;height:25px;background:linear-gradient(140deg,var(--lo),var(--hi) 42%,var(--lo) 78%,var(--hi));border-radius:50%;box-shadow:inset 0 0 0 1px #0001}
+.metal[aria-pressed=true]:before{outline:1px solid #473e2b;outline-offset:3px}
+#note{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);background:#24221ff0;color:white;border-radius:12px;padding:12px 18px;text-align:center;max-width:90vw;width:max-content}
+#note:empty,.clean header,.clean footer{display:none}
+body.drag main{outline:3px dashed #aa8d51;outline-offset:-14px}
+@media(max-width:500px){.brand{font-size:17px;gap:6px}.brand svg{width:27px}button{min-width:36px}.bar{padding:5px}i{margin:0 4px}#load{padding:0 12px}}
+#shots{position:absolute;bottom:calc(100% + 10px);background:#fffc;border:1px solid #fff9;border-radius:20px;padding:5px;box-shadow:0 6px 20px #0001;backdrop-filter:blur(16px);pointer-events:auto}
+#shots:not([hidden]){display:flex}
+#shots button{font-size:13px;padding:0 14px;gap:7px;white-space:nowrap}
+#shots svg{width:21px;height:21px}
+#shots button:hover{background:#e8e4de}
+@media(max-width:370px){#shots button{padding:0 8px}}
+.back{pointer-events:auto;color:inherit;text-decoration:none;background:#fff9;padding:12px 18px;border-radius:30px} body.loading footer{visibility:hidden}</style>
+<body class="loading"><main><canvas aria-label="Model 3D. Przeciągnij, żeby obrócić. Przybliż kółkiem myszy lub dwoma palcami."></canvas></main>
+<header><a class="back" href="./index.html" aria-label="Wróć do galerii">← Galeria</a></header>
+<footer><div id="shots" hidden role="group" aria-label="Kadry">
+<button data-view="top"><svg viewBox="0 0 24 24"><path d="M8 10H2v4h6m8-4h6v4h-6"/><ellipse cx="12" cy="12" rx="4" ry="6"/></svg>Z góry</button>
+<button data-view="front"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M12 6 8 2h8z"/></svg>Profil</button>
+<button data-view="angle"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="6" ry="9" transform="rotate(-32 12 14)"/><path d="m8 6-5-3 7-2z"/></svg>Skos ¾</button>
+</div><div class="bar" role="group" aria-label="Wygląd i widok">
+<button class="metal" title="Żółte złoto" style="--lo:#b78a3f;--hi:#ffe6a0"></button>
+<button class="metal" title="Białe złoto" style="--lo:#a49e95;--hi:#fffcf6"></button>
+<i></i>
+<button id="spin" title="Autoobrót" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 6C-1 8-1 17 12 17s13-9 5-11M9 14l3 3-3 3M12 3v9"/></svg></button>
+<button id="reset" title="Przywróć widok"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.4 7M4 4v6h6"/></svg></button>
+<button id="photo" title="Wybierz kadr" aria-controls="shots" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button id="full" title="Pełny ekran"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+</div></footer>
+<div role="status" id="note">Przygotowuję scenę…</div>
+<script src="./viewer.js"></script>
+</body></html>

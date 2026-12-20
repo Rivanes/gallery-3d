@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galeria biżuterii</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f3;color:#292724;font:14px Arial,sans-serif}
+main{max-width:1600px;margin:auto;padding:clamp(16px,4vw,48px)}
+h1{font-size:30px;font-weight:400;text-align:center;margin:0 0 24px}
+#gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+a{display:block;color:inherit;text-decoration:none;background:white;border-radius:12px;overflow:hidden}
+a:hover{box-shadow:0 4px 20px #0001}a:focus-visible{outline:2px solid #825f25}
+.thumb{aspect-ratio:1;background:#e4e3e1;display:grid;place-items:center;overflow:hidden;color:#777}
+.thumb img{width:100%;height:100%;object-fit:contain}
+.name{padding:14px 12px;overflow-wrap:anywhere}
+@media(max-width:767px){#gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}h1{font-size:25px}}
+</style>
+<main><h1>Galeria</h1><p id="status" role="status">Wczytuję galerię…</p><div id="gallery"></div></main>
+<script src="./assets/catalog.js"></script>
+<script>
+const grid=document.querySelector('#gallery'),status=document.querySelector('#status');
+const models=window.AURUM_ASSETS;
+status.textContent=!models?'Brak indeksu galerii.':models.length?'':'Brak modeli w galerii.';
+for(const model of models||[]){
+ const card=document.createElement('a');
+ card.href='./view.html?model='+encodeURIComponent(model.model);
+ const thumb=document.createElement('div');thumb.className='thumb';
+ const placeholder=()=>{thumb.textContent='Podgląd 3D'};
+ if(model.thumbnail){
+  const img=document.createElement('img');img.src=model.thumbnail;img.alt='';img.loading='lazy';img.onerror=placeholder;thumb.append(img);
+ }else placeholder();
+ const label=document.createElement('div');label.className='name';label.textContent=model.name;
+ card.append(thumb,label);grid.append(card);
+}
+</script>
+</html>
