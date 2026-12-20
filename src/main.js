@@ -1,3 +1,4 @@
+import {edgeFilter} from './edge-filter.js';
 import {reflections} from './reflections.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -23,6 +24,7 @@ function start(){
   controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.12;
   controls.autoRotateSpeed=1.2;controls.minDistance=1.35;controls.maxDistance=30;
   const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height, innerWidth, innerHeight) <= 600;
+  const filter = phone ? edgeFilter(renderer) : null;
   const env=studio();
   const pmrem=new T.PMREMGenerator(renderer);
   scene.environment=pmrem.fromEquirectangular(env).texture;
@@ -202,11 +204,14 @@ function start(){
     if(wipe)paint(t);
     if(dirty&&shadow){const elevation=(camera.position.y-controls.target.y)/controls.getDistance();
       shadow.material.opacity=.76*T.MathUtils.smoothstep(elevation,.035,.42)*(1-.8*T.MathUtils.smoothstep(elevation,.72,1));
-      shadow.visible=shadow.material.opacity>0;renderer.render(scene,camera);dirty=false}
+      shadow.visible=shadow.material.opacity>0;renderer.render(scene,camera);
+      if (filter) filter();
+      dirty=false}
     requestAnimationFrame(tick);
   }
   tick(0);
 }
 try{start()}catch(e){console.error(e);message('Uruchom podgląd w przeglądarce z obsługą WebGL 2 i akceleracją sprzętową.',true)}
+
 
 

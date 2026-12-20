@@ -78,7 +78,11 @@ export function brilliant(geometry,env,phone){
         float flag=smoothstep(.02,.20,abs(sin(9.*d.x+6.*d.z)+.38*cos(14.*d.y)));
         float field=light*(.11+.66*card)*(.06+.94*flag);
         float lens=smoothstep(.958,.998,abs(d.y));
+        #ifdef SHARED_PATH
+        return .038 + (1.-.70*lens)*field + flash*4.2;
+        #else
         return .008+(1.-.77*lens)*field+flash*6.4;
+        #endif
       }
       #ifdef SHARED_PATH
       // Trace a single path and split the wavelengths at the exit facet.
@@ -124,7 +128,7 @@ export function brilliant(geometry,env,phone){
         vec3 N=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
         mat3 inv=inverse(localToWorld);
         #ifdef SHARED_PATH
-        vec3 body = traceRay(I,N,2.417,inv);
+        vec3 body = pow(traceRay(I,N,2.417,inv), vec3(.90));
         #else
         float g=traceRay(I,N,2.417,inv);
         vec3 body=mix(vec3(g),vec3(traceRay(I,N,2.403,inv),g,traceRay(I,N,2.437,inv)),.41);
@@ -138,4 +142,5 @@ export function brilliant(geometry,env,phone){
   mat.addEventListener('dispose',()=>{bvh.dispose();copy.dispose()});
   return mat;
 }
+
 

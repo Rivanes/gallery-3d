@@ -54,10 +54,16 @@ export function contact(pts){
       const r=2+Math.min(14,h*45);
       mask.fillRect(n/2+(pts[i]-.24*h)*n/span-r,n/2+(pts[i+2]+.16*h)*n/span-r,r*2,r*2);
     }
-    ctx.filter='blur('+blur+'px)';ctx.globalAlpha=opacity;ctx.drawImage(mask.canvas,0,0);
+    // Draw the source beyond the canvas and retain only its soft shadow.
+    ctx.shadowColor = 'black';
+    ctx.shadowBlur = 2 * blur;
+    ctx.shadowOffsetX = 2 * n;
+    ctx.globalAlpha = opacity;
+    ctx.drawImage(mask.canvas, -2 * n, 0);
   }
   const map=new T.CanvasTexture(ctx.canvas);
   const floor=new T.Mesh(new T.PlaneGeometry(span,span),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}));
   floor.rotation.x=-Math.PI/2;floor.position.y=ground-.0005;
   return floor;
 }
+
