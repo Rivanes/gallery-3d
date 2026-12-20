@@ -1,4 +1,4 @@
-# Aurum 3D 1.4
+# Galeria 3D 1.4.2
 
 ## Dodawanie modeli
 W folderze assets umieść samodzielny plik GLB i miniaturę o identycznej nazwie bazowej, np. Ring 01.glb i Ring 01.webp. Obsługiwane miniatury to PNG, JPG, JPEG, WebP i AVIF. Model bez zdjęcia otrzyma kartę z napisem Podgląd 3D. Galeria ma cztery kolumny na komputerze i dwie na telefonie. Kliknięcie karty otwiera pełny widok modelu.
@@ -15,3 +15,4 @@ Publiczne modele GLB można pobrać z serwera.
 Używaj samodzielnych, statycznych GLB bez Draco, Meshopt i KTX2. W Blenderze kamienie powinny mieć osobne zamknięte siatki i materiał Diamond lub Colorless, a metal Gold lub Metal. Pion modelu w GLB to +Y. Widok zachowuje zmianę złota żółtego i białego, płynne kadry i obrót. Materiały są zastępowane przez materiały studyjne.
 
 Kod można przebudować przez npm install i npm run build. Three.js oraz three-mesh-bvh są używane na licencjach MIT, treść w THIRD_PARTY.txt.
+

@@ -147,7 +147,9 @@ function start(){
     if(shot||flight)move(shot,!!flight);
     else camera.position.sub(controls.target).multiplyScalar(distance/prev).add(controls.target);
     // Keep a single render scale throughout orbit, zoom and idle.
-    renderer.setPixelRatio(Math.min(1.8,Math.sqrt(2600000/(innerWidth*innerHeight))));
+    const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 600;
+    const scale = phone ? 1.4 : 1.8;
+    renderer.setPixelRatio(Math.min(scale, Math.sqrt(2600000 / (innerWidth * innerHeight))));
     renderer.setSize(innerWidth,innerHeight,false);
     dirty=true;
   }
@@ -205,3 +207,4 @@ function start(){
   tick(0);
 }
 try{start()}catch(e){console.error(e);message('Uruchom podgląd w przeglądarce z obsługą WebGL 2 i akceleracją sprzętową.',true)}
+

@@ -1,4 +1,4 @@
-window.AURUM_ASSETS = [
+window.GALLERY_ASSETS = [
   {
     "name": "45mm_6.54_4.43",
     "model": "assets/45mm_6.54_4.43.glb",
@@ -20,3 +20,4 @@ window.AURUM_ASSETS = [
     "thumbnail": "assets/58mm_7.35_4.88.png"
   }
 ];
+

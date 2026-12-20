@@ -1,6 +1,6 @@
 {
-  "name": "aurum-viewer",
-  "version": "1.4.0",
+  "name": "gallery-3d",
+  "version": "1.4.2",
   "private": true,
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --outfile=viewer.js",
@@ -14,3 +14,4 @@
     "esbuild": "0.25.10"
   }
 }
+

@@ -10,5 +10,6 @@ const list=names.filter(name=>/\.glb$/i.test(name)).sort((a,b)=>a.localeCompare(
  const image=names.find(name=>path.parse(name).name===stem&&/\.(webp|png|jpe?g|avif)$/i.test(name));
  return {name:stem,model:url(file),thumbnail:image?url(image):null};
 });
-await writeFile(path.join(root,'catalog.js'),'window.AURUM_ASSETS = '+JSON.stringify(list,null,2)+';\n');
+await writeFile(path.join(root,'catalog.js'),'window.GALLERY_ASSETS = '+JSON.stringify(list,null,2)+';\n');
 console.log('Models:',list.length);
+
