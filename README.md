@@ -1,4 +1,5 @@
-# Galeria 3D 1.4.5
+# Galeria 3D 1.4.6
+
 
 
 
