@@ -19,7 +19,7 @@ button:hover,button[aria-pressed=true]:not(.metal){background:#29272412}
 button:focus-visible{outline:2px solid #825f25}
 #load{padding:0 18px;gap:10px;font-size:13px;font-weight:500;border:1px solid #30291f42;background:#ffffff45}
 #load:hover{background:#ffffffad}
-.bar{background:#fffefece;border:1px solid #ffffffae;border-radius:40px;padding:7px 10px;box-shadow:0 5px 22px #33251112;backdrop-filter:blur(15px);pointer-events:auto}
+.bar{background:#fffefece;border:1px solid #ffffffae;border-radius:40px;padding:7px 10px;box-shadow:0 5px 22px #33251112;pointer-events:auto}
 i{border-left:1px solid #d5d3cf;height:22px;margin:0 8px}
 .metal:before{content:'';width:25px;height:25px;background:linear-gradient(140deg,var(--lo),var(--hi) 42%,var(--lo) 78%,var(--hi));border-radius:50%;box-shadow:inset 0 0 0 1px #0001}
 .metal[aria-pressed=true]:before{outline:1px solid #473e2b;outline-offset:3px}
@@ -27,13 +27,15 @@ i{border-left:1px solid #d5d3cf;height:22px;margin:0 8px}
 #note:empty,.clean header,.clean footer{display:none}
 body.drag main{outline:3px dashed #aa8d51;outline-offset:-14px}
 @media(max-width:500px){.brand{font-size:17px;gap:6px}.brand svg{width:27px}button{min-width:36px}.bar{padding:5px}i{margin:0 4px}#load{padding:0 12px}}
-#shots{position:absolute;bottom:calc(100% + 10px);background:#fffc;border:1px solid #fff9;border-radius:20px;padding:5px;box-shadow:0 6px 20px #0001;backdrop-filter:blur(16px);pointer-events:auto}
+#shots{position:absolute;bottom:calc(100% + 10px);background:#fffc;border:1px solid #fff9;border-radius:20px;padding:5px;box-shadow:0 6px 20px #0001;pointer-events:auto}
 #shots:not([hidden]){display:flex}
 #shots button{font-size:13px;padding:0 14px;gap:7px;white-space:nowrap}
 #shots svg{width:21px;height:21px}
 #shots button:hover{background:#e8e4de}
 @media(max-width:370px){#shots button{padding:0 8px}}
-.back{pointer-events:auto;color:inherit;text-decoration:none;background:#fff9;padding:12px 18px;border-radius:30px} body.loading footer{visibility:hidden}</style>
+.back{pointer-events:auto;color:inherit;text-decoration:none;background:#fff9;padding:12px 18px;border-radius:30px} body.loading footer{visibility:hidden}main img{width:100%;height:100%;object-fit:contain}
+#note button{background:white;color:#24221f;margin:10px auto 0;padding:0 16px}
+</style>
 <body class="loading"><main><canvas aria-label="Model 3D. Przeciągnij, żeby obrócić. Przybliż kółkiem myszy lub dwoma palcami."></canvas></main>
 <header><a class="back" href="./index.html" aria-label="Wróć do galerii">← Galeria</a></header>
 <footer><div id="shots" hidden role="group" aria-label="Kadry">
@@ -50,7 +52,10 @@ body.drag main{outline:3px dashed #aa8d51;outline-offset:-14px}
 <button id="full" title="Pełny ekran"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
 </div></footer>
 <div role="status" id="note">Przygotowuję scenę…</div>
-<script src="./viewer.js?v=1.4.6"></script>
+<script src="./assets/catalog.js"></script>
+<script src="./viewer.js?v=1.4.7"></script>
 </body></html>
+
+
 
 

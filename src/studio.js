@@ -2,8 +2,8 @@ import * as T from 'three';
 import { MeshBVH, MeshBVHUniformStruct,shaderStructs,shaderIntersectFunction } from 'three-mesh-bvh';
 
 // Luminaires in the reflection map, expressed as direction, angular spread and radiance.
-export function studio(){
-  const w=1024,h=w/2,data=new Float32Array(w*h*4);
+export function studio(lite=false){
+  const w=lite?512:1024,h=w/2,data=new Float32Array(w*h*4);
   const cards=[
     [-2,1.8,1,.63,.54,4.8],[2,1,-1,.44,.74,4.4],
     [.3,1,-2,.54,.19,4.2],[-1,.1,-2,.15,.65,1.5],
@@ -142,5 +142,6 @@ export function brilliant(geometry,env,phone){
   mat.addEventListener('dispose',()=>{bvh.dispose();copy.dispose()});
   return mat;
 }
+
 
 

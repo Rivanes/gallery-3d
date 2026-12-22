@@ -13,10 +13,48 @@ function message(text,stay=false){
   clearTimeout(timer);$('#note').textContent=text;
   if(!stay)timer=setTimeout(()=>$('#note').textContent='',3800);
 }
+const pageURL = new URL(location.href);
+const sessionKey = 'gallery-lite:' + location.pathname;
+let lite = pageURL.searchParams.get('lite') === '1';
+try {
+  if (!pageURL.searchParams.has('lite')) lite = sessionStorage.getItem(sessionKey) === '1';
+} catch {}
+let stopped = false;
+
+function recover(reason) {
+  if (stopped) return;
+  stopped = true;
+  console.warn(reason);
+  if (!lite) {
+    try { sessionStorage.setItem(sessionKey, '1'); } catch {}
+    pageURL.searchParams.set('lite','1');
+    location.replace(pageURL.href);
+    return;
+  }
+  document.body.classList.add('loading');
+  const item = window.GALLERY_ASSETS?.find(entry => entry.model === pageURL.searchParams.get('model'));
+  if (item?.thumbnail) {
+    const preview = new Image();
+    preview.alt = item.name;
+    preview.src = item.thumbnail;
+    $('main').replaceChildren(preview);
+  }
+  message('Podgląd 3D jest chwilowo niedostępny.', true);
+  const retry = document.createElement('button');
+  retry.textContent = 'Spróbuj ponownie';
+  retry.onclick = () => location.reload();
+  $('#note').append(retry);
+}
+
 function start(){
   const canvas=$('canvas'),params=new URLSearchParams(location.search);
   if(params.has('embed'))document.body.classList.add('clean');
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    recover('Utrata kontekstu WebGL');
+  });
+  const renderer = new T.WebGLRenderer({canvas, antialias: !lite, alpha: false});
+  renderer.debug.onShaderError = (gl,program) => recover(gl.getProgramInfoLog(program));
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=0.79;
   renderer.setClearColor(0xe3e3e3);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,.05,160);
@@ -24,14 +62,21 @@ function start(){
   controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.12;
   controls.autoRotateSpeed=1.2;controls.minDistance=1.35;controls.maxDistance=30;
   const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height, innerWidth, innerHeight) <= 600;
-  const filter = phone ? edgeFilter(renderer) : null;
-  const env=studio();
+  const filter = phone && !lite ? edgeFilter(renderer) : null;
+  const env=studio(lite);
+  if (lite && !renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) {
+    scene.add(new T.HemisphereLight(0xffffff,0xddddff,2));
+    const key = new T.DirectionalLight(0xffffff,3);
+    key.position.set(1,2,3);
+    scene.add(key);
+  } else {
   const pmrem=new T.PMREMGenerator(renderer);
   scene.environment=pmrem.fromEquirectangular(env).texture;
   pmrem.dispose();
+  }
   const metal=new T.MeshStandardMaterial({metalness:1,roughness:.145,envMapIntensity:.91,vertexColors:true});
   const sweep=new T.Vector4(0,0,0,1);
-  const reflectScene=reflections(metal,sweep,phone);
+  const reflectScene=reflections(metal,sweep,phone || lite);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const vp=new T.Matrix4();
   let wipe=null,flight=null;
@@ -99,7 +144,12 @@ function start(){
         old.add(m);
         const names=m.name+' '+o.name;
         if(!/diamond|diament|colorless|brilliant|brylant|gem|kamie[nń]|crystal|round|oval|marquise|pear|princess/i.test(names)||/gold|metal|złot|silver/i.test(m.name))return metal;
-        if(!diamonds.has(o.geometry))diamonds.set(o.geometry,brilliant(o.geometry,env,phone));
+        if (!diamonds.has(o.geometry)) {
+          const gem = lite
+            ? new T.MeshStandardMaterial({color:0xf2f6ff, flatShading:true, metalness:.65, roughness:.14, envMapIntensity:1.55})
+            : brilliant(o.geometry,env,phone);
+          diamonds.set(o.geometry,gem);
+        }
         return diamonds.get(o.geometry);
       };
       o.material=Array.isArray(o.material)?o.material.map(map):map(o.material);
@@ -108,7 +158,7 @@ function start(){
     if(object){scene.remove(object);release(object)}
     scene.add(group);object=group;
     if(shadow){scene.remove(shadow);shadow.geometry.dispose();shadow.material.map.dispose();shadow.material.dispose()}
-    reflectScene(group);
+    if (!lite) reflectScene(group);
     points=vertices(group);shadow=contact(points);scene.add(shadow);
     move(null,false);document.body.classList.remove('loading');message('');
   }
@@ -151,7 +201,7 @@ function start(){
     else camera.position.sub(controls.target).multiplyScalar(distance/prev).add(controls.target);
     // Keep a single render scale throughout orbit, zoom and idle.
 
-    const scale = phone ? 1.4 : 1.8;
+    const scale = lite ? 1 : phone ? 1.4 : 1.8;
     renderer.setPixelRatio(Math.min(scale, Math.sqrt(2600000 / (innerWidth * innerHeight))));
     renderer.setSize(innerWidth,innerHeight,false);
     dirty=true;
@@ -186,7 +236,9 @@ function start(){
       manager.setURLModifier(url=>{if(/^(blob:|data:)/.test(url))return url;throw Error('Zewnętrzne zasoby')});
       const glb=await new GLTFLoader(manager).parseAsync(data,'');
       if(token!==request){release(glb.scene);return}
-      show(glb.scene);
+      if (!stopped) {
+        try { show(glb.scene); } catch (error) { recover(error); }
+      }
     }catch(error){console.warn(error);message('Nie udało się otworzyć modelu. Wybierz samodzielny GLB bez kompresji Draco.')}
   }
   const model=params.get('model');
@@ -199,6 +251,8 @@ function start(){
   }else message('Wybierz model w galerii.',true);
   let prev=0;
   function tick(t){
+    if (stopped) return;
+    try {
     if(flight)fly(t);
     controls.update(Math.min(.05,(t-prev)*.001));prev=t;
     if(wipe)paint(t);
@@ -207,11 +261,9 @@ function start(){
       shadow.visible=shadow.material.opacity>0;renderer.render(scene,camera);
       if (filter) filter();
       dirty=false}
+    } catch (error) { recover(error); return; }
     requestAnimationFrame(tick);
   }
   tick(0);
 }
-try{start()}catch(e){console.error(e);message('Uruchom podgląd w przeglądarce z obsługą WebGL 2 i akceleracją sprzętową.',true)}
-
-
-
+try { start(); } catch (error) { recover(error); }
