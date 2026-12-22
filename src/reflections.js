@@ -3,19 +3,19 @@ import {MeshBVH,MeshBVHUniformStruct,FloatVertexAttributeTexture,shaderStructs,s
 
 // One spatial index in world coordinates shared by the polished surfaces.
 export function reflections(metal,sweep,phone){
-  const tree=new MeshBVHUniformStruct(),normals=new FloatVertexAttributeTexture();
+  const tree=phone ? null : new MeshBVHUniformStruct(),normals=phone ? null : new FloatVertexAttributeTexture();
   const uniforms={sweep:{value:sweep},gold:{value:new T.Color(0xffd470)},whiteGold:{value:new T.Color(0xf2eee6)},product:{value:tree},surfaceData:{value:normals},traceMetal:{value:false}};
-  if (phone) metal.defines.STUDIO_ONLY = 1;
+
   metal.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.fragmentShader=`
-      precision highp usampler2D;
+      ${phone ? "" : `precision highp usampler2D;
       precision highp isampler2D;
       ${shaderStructs}
       ${shaderIntersectFunction}
       uniform BVH product;
       uniform sampler2D surfaceData;
-      uniform bool traceMetal;
+      uniform bool traceMetal;`}
       uniform vec4 sweep;
       uniform vec3 gold,whiteGold;
     `+shader.fragmentShader.replace('#include <color_fragment>',`
@@ -25,7 +25,7 @@ export function reflections(metal,sweep,phone){
       diffuseColor.rgb=mix(gold,whiteGold,abs(sweep.y-amount));
       #include <color_fragment>
     `).replace('#include <opaque_fragment>',`
-      #ifndef STUDIO_ONLY
+      ${phone ? "" : `
       if(traceMetal){
         vec3 wn=inverseTransformDirection(normal,viewMatrix);
         vec3 wo=cameraPosition-inverseTransformDirection(vViewPosition,viewMatrix)*length(vViewPosition);
@@ -45,7 +45,7 @@ export function reflections(metal,sweep,phone){
           outgoingLight=mix(outgoingLight,indirect,.72);
         }
       }
-      #endif
+      `}
       outgoingLight+=vec3(1.,.945,.84)*(.92*exp(-1900.*edge*edge)+.24*exp(-230.*edge*edge));
       #include <opaque_fragment>
     `);

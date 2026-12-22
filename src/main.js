@@ -1,3 +1,4 @@
+import {softwareView} from './software.js';
 import {edgeFilter} from './edge-filter.js';
 import {reflections} from './reflections.js';
 import * as T from 'three';
@@ -14,23 +15,47 @@ function message(text,stay=false){
   if(!stay)timer=setTimeout(()=>$('#note').textContent='',3800);
 }
 const pageURL = new URL(location.href);
-const sessionKey = 'gallery-lite:' + location.pathname;
-let lite = pageURL.searchParams.get('lite') === '1';
+const sessionKey = 'gallery-149:' + location.pathname + ':' + pageURL.searchParams.get('model');
+const mode = pageURL.searchParams.get('lite') || '0';
+document.body.dataset.mode = mode;
+let stage = 'Start', details = '', pendingLoss = false;
+if (pageURL.searchParams.has('lite')) {
+  pageURL.searchParams.delete('lite');
+  try { history.replaceState(null,'',pageURL.href); } catch {}
+}
 try {
-  if (!pageURL.searchParams.has('lite')) lite = sessionStorage.getItem(sessionKey) === '1';
+  if (mode !== '0') details = sessionStorage.getItem(sessionKey) || '';
+  sessionStorage.removeItem(sessionKey);
 } catch {}
+function diagnostic(){
+  if ($('#diagnostic')) return;
+  const btn = document.createElement('button');
+  btn.id = 'diagnostic';
+  btn.className = 'back';
+  btn.textContent = 'Szczegóły 3D';
+  btn.onclick = () => alert('Galeria 1.4.10 • ' + ['WebGL','WebGL uproszczony','CPU'][mode] + '\n' + details);
+  $('header').append(btn);
+}
+if (mode !== '0' || pageURL.searchParams.has('debug')) diagnostic();
+const software = mode === '2';
+const lite = software || mode === '1';
 let stopped = false;
 
 function recover(reason) {
   if (stopped) return;
   stopped = true;
   console.warn(reason);
-  if (!lite) {
-    try { sessionStorage.setItem(sessionKey, '1'); } catch {}
-    pageURL.searchParams.set('lite','1');
+  const c = $('canvas');
+  details += (lite ? software ? 'CPU' : 'WebGL uproszczony' : 'WebGL') +
+    ' • ' + stage + ' • ' + c.width + '×' + c.height + '\n' + String(reason).slice(0,400) + '\n';
+  if (!software) {
+    const next = lite ? '2' : '1';
+    try { sessionStorage.setItem(sessionKey, details); } catch {}
+    pageURL.searchParams.set('lite',next);
     location.replace(pageURL.href);
     return;
   }
+  diagnostic();
   document.body.classList.add('loading');
   const item = window.GALLERY_ASSETS?.find(entry => entry.model === pageURL.searchParams.get('model'));
   if (item?.thumbnail) {
@@ -42,41 +67,93 @@ function recover(reason) {
   message('Podgląd 3D jest chwilowo niedostępny.', true);
   const retry = document.createElement('button');
   retry.textContent = 'Spróbuj ponownie';
-  retry.onclick = () => location.reload();
+  retry.onclick = () => {
+    try { sessionStorage.removeItem(sessionKey); } catch {}
+    pageURL.searchParams.delete('lite');
+    location.replace(pageURL.href);
+  };
   $('#note').append(retry);
+}
+
+// The studio is static. Sample the prefiltered atlas without floating-point render targets.
+async function lighting(){
+  const response = await fetch('./studio.bin?v=1');
+  if (!response.ok) throw Error('HTTP '+response.status);
+  const bytes = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const red = new Uint16Array(bytes);
+  if (red.length !== 768*1024) throw Error('Rozmiar mapy światła');
+  const rgba = new Uint16Array(red.length*4);
+  for (let i=0;i<red.length;i++) {
+    rgba[4*i]=rgba[4*i+1]=rgba[4*i+2]=red[i];
+    rgba[4*i+3]=0x3c00;
+  }
+  const map = new T.DataTexture(rgba,768,1024,T.RGBAFormat,T.HalfFloatType);
+  map.mapping=T.CubeUVReflectionMapping;
+  map.minFilter=map.magFilter=T.LinearFilter;
+  map.needsUpdate=true;
+  return map;
 }
 
 function start(){
   const canvas=$('canvas'),params=new URLSearchParams(location.search);
   if(params.has('embed'))document.body.classList.add('clean');
+  stage = software ? 'Start CPU' : 'Start WebGL 2';
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
-    recover('Utrata kontekstu WebGL');
+    if (stopped) return;
+    if (document.hidden) pendingLoss = true;
+    else recover('Utrata kontekstu WebGL');
   });
-  const renderer = new T.WebGLRenderer({canvas, antialias: !lite, alpha: false});
-  renderer.debug.onShaderError = (gl,program) => recover(gl.getProgramInfoLog(program));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && pendingLoss && !stopped) location.reload();
+  });
+  const cpu = software ? softwareView(canvas) : null;
+  const renderer = software ? null : new T.WebGLRenderer({canvas, antialias: !lite, alpha: false});
+  if (renderer) {
+  renderer.debug.onShaderError = (gl,program,vs,fs) => {
+    recover('Shader • ' + [gl.getShaderInfoLog(fs),gl.getShaderInfoLog(vs),gl.getProgramInfoLog(program)].filter(Boolean).join(' '));
+  };
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=0.79;
   renderer.setClearColor(0xe3e3e3);
+  }
+  addEventListener('pagehide', () => {
+    stopped = true;
+    renderer?.dispose();
+    renderer?.forceContextLoss();
+  });
+  addEventListener('pageshow', event => {
+    if (event.persisted && stopped) location.reload();
+  });
+  stage = 'Oświetlenie';
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,.05,160);
   const controls=new OrbitControls(camera,canvas);
   controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.12;
   controls.autoRotateSpeed=1.2;controls.minDistance=1.35;controls.maxDistance=30;
   const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height, innerWidth, innerHeight) <= 600;
   const filter = phone && !lite ? edgeFilter(renderer) : null;
-  const env=studio(lite);
-  if (lite && !renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) {
-    scene.add(new T.HemisphereLight(0xffffff,0xddddff,2));
-    const key = new T.DirectionalLight(0xffffff,3);
-    key.position.set(1,2,3);
-    scene.add(key);
-  } else {
-  const pmrem=new T.PMREMGenerator(renderer);
-  scene.environment=pmrem.fromEquirectangular(env).texture;
-  pmrem.dispose();
+  const atlas = phone && !lite ? lighting().catch(error => {
+    console.warn('Oświetlenie lokalne',error);
+    return null;
+  }) : null;
+  const env=software ? null : studio(lite);
+  async function setupLight(){
+    if (software) return;
+    scene.environment = await atlas;
+    if (scene.environment || stopped) return;
+    if (lite && !renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) {
+      scene.add(new T.HemisphereLight(0xffffff,0xddddff,2));
+      const key = new T.DirectionalLight(0xffffff,3);
+      key.position.set(1,2,3);
+      scene.add(key);
+      return;
+    }
+    const pmrem=new T.PMREMGenerator(renderer);
+    try { scene.environment=pmrem.fromEquirectangular(env).texture; }
+    finally { pmrem.dispose(); }
   }
   const metal=new T.MeshStandardMaterial({metalness:1,roughness:.145,envMapIntensity:.91,vertexColors:true});
   const sweep=new T.Vector4(0,0,0,1);
-  const reflectScene=reflections(metal,sweep,phone || lite);
+  const reflectScene=software ? null : reflections(metal,sweep,phone || lite);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const vp=new T.Matrix4();
   let wipe=null,flight=null;
@@ -85,7 +162,7 @@ function start(){
   function color(i){
     if(wipe?.to===i)return;
     const now=performance.now();
-    if(reduced.matches){
+    if(software || reduced.matches){
       wipe=null;sweep.set(0,i,0,1);
     }else if(wipe){
       // Reverse from the current boundary on a second click.
@@ -133,6 +210,7 @@ function start(){
     if(!(scale>0&&Number.isFinite(scale)))throw Error('Pusty model');
     const group=new T.Group();group.add(root);group.scale.setScalar(scale);
     group.position.copy(bounds.getCenter(new T.Vector3())).multiplyScalar(-scale);
+    stage = 'Materiały i diamenty';
     const diamonds=new Map(),old=new Set();
     root.traverse(o=>{
       if(!o.isMesh)return;
@@ -158,9 +236,13 @@ function start(){
     if(object){scene.remove(object);release(object)}
     scene.add(group);object=group;
     if(shadow){scene.remove(shadow);shadow.geometry.dispose();shadow.material.map.dispose();shadow.material.dispose()}
+    stage = 'Odbicia i cień';
     if (!lite) reflectScene(group);
-    points=vertices(group);shadow=contact(points);scene.add(shadow);
-    move(null,false);document.body.classList.remove('loading');message('');
+    points=vertices(group);
+    if (software) cpu.prepare(group,metal);
+    else { shadow=contact(points);scene.add(shadow); }
+    move(null,false);
+    stage = 'Pierwsza klatka';
   }
   function spin(value){
     if(value){shot=null;flight=null}
@@ -193,6 +275,7 @@ function start(){
     if(u===1)flight=null;
   }
   function resize(){
+    if (stopped || !innerWidth || !innerHeight) return;
     const prev=distance;
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
     distance=Math.max(6.48,4.35/camera.aspect);
@@ -202,8 +285,8 @@ function start(){
     // Keep a single render scale throughout orbit, zoom and idle.
 
     const scale = lite ? 1 : phone ? 1.4 : 1.8;
-    renderer.setPixelRatio(Math.min(scale, Math.sqrt(2600000 / (innerWidth * innerHeight))));
-    renderer.setSize(innerWidth,innerHeight,false);
+    if (software) { cpu.resize(); dirty=true; return; }
+    renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(scale, Math.sqrt(2600000 / (innerWidth * innerHeight))));
     dirty=true;
   }
   addEventListener('resize',resize);resize();
@@ -237,10 +320,15 @@ function start(){
       const glb=await new GLTFLoader(manager).parseAsync(data,'');
       if(token!==request){release(glb.scene);return}
       if (!stopped) {
-        try { show(glb.scene); } catch (error) { recover(error); }
+        try {
+          stage = 'Oświetlenie';
+          await setupLight();
+          if (!stopped) show(glb.scene);
+        } catch (error) { recover(error); }
       }
     }catch(error){console.warn(error);message('Nie udało się otworzyć modelu. Wybierz samodzielny GLB bez kompresji Draco.')}
   }
+  stage = 'Wczytywanie GLB';
   const model=params.get('model');
   if(model){
     const url=new URL(model,location.href);
@@ -251,19 +339,31 @@ function start(){
   }else message('Wybierz model w galerii.',true);
   let prev=0;
   function tick(t){
-    if (stopped) return;
+    if (stopped || pendingLoss) return;
     try {
     if(flight)fly(t);
     controls.update(Math.min(.05,(t-prev)*.001));prev=t;
     if(wipe)paint(t);
+    if (dirty && software && object) {
+      cpu.render(camera, sweep.y);
+      dirty = false;
+    }
     if(dirty&&shadow){const elevation=(camera.position.y-controls.target.y)/controls.getDistance();
       shadow.material.opacity=.76*T.MathUtils.smoothstep(elevation,.035,.42)*(1-.8*T.MathUtils.smoothstep(elevation,.72,1));
       shadow.visible=shadow.material.opacity>0;renderer.render(scene,camera);
+      if (stopped || pendingLoss) return;
       if (filter) filter();
       dirty=false}
+    if (object && !stopped && !pendingLoss && stage === 'Pierwsza klatka') {
+      if (renderer?.getContext().isContextLost()) return;
+      document.body.classList.remove('loading');
+      message('');
+      stage = 'Wyświetlanie modelu';
+    }
     } catch (error) { recover(error); return; }
     requestAnimationFrame(tick);
   }
   tick(0);
 }
 try { start(); } catch (error) { recover(error); }
+

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { MeshBVH, MeshBVHUniformStruct,shaderStructs,shaderIntersectFunction } from 'three-mesh-bvh';
+import { getBVHExtremes, MeshBVH, MeshBVHUniformStruct,shaderStructs,shaderIntersectFunction } from 'three-mesh-bvh';
 
 // Luminaires in the reflection map, expressed as direction, angular spread and radiance.
 export function studio(lite=false){
@@ -43,9 +43,13 @@ export function brilliant(geometry,env,phone){
   const copy=geometry.clone();copy.clearGroups();
   copy.computeBoundingSphere();
   const bvh=new MeshBVHUniformStruct();
-  bvh.updateFrom(new MeshBVH(copy));
+  const tree = new MeshBVH(copy);
+  bvh.updateFrom(tree);
+  // One deferred sibling per level and one current node.
+  const depth = Math.max(...getBVHExtremes(tree).map(root => root.depth.max));
+  const capacity = Math.ceil((depth+1)/8)*8;
   const mat=new T.ShaderMaterial({
-    defines: phone ? { SHARED_PATH: 1 } : {},
+    defines: phone ? { SHARED_PATH: 1, BVH_STACK_DEPTH: capacity } : {},
     uniforms:{tree:{value:bvh},studioMap:{value:env},eps:{value:copy.boundingSphere.radius*.000025}},
     vertexShader:`
       varying vec3 localPos, worldPos;
@@ -105,7 +109,7 @@ export function brilliant(geometry,env,phone){
           n=normalize(transpose(inv)*n);
           vec3 exitDir=refract(dir,n,ior);
           if(dot(exitDir,exitDir)>.1){
-            float cosT=max(dot(exitDir,-n),0.);
+            float cosT=clamp(dot(exitDir,-n),0.,1.);
             float fresnel=.172+.828*pow(1.-cosT,5.);
             #ifdef SHARED_PATH
             float green = lookup(exitDir);
