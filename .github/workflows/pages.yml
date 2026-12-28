@@ -16,7 +16,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node catalog.mjs
+      - name: Install thumbnail renderer outside the website
+        run: npm install --prefix "$RUNNER_TEMP/gallery-tools" --no-audit --no-fund --ignore-scripts playwright-core@1.55.0
+      - name: Render missing previews and build gallery
+        run: NODE_PATH="$RUNNER_TEMP/gallery-tools/node_modules" node catalog.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
@@ -45,3 +48,4 @@ jobs:
           exit 1
       - id: deploy
         uses: actions/deploy-pages@v4
+
